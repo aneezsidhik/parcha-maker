@@ -18,9 +18,9 @@ public class WembleyEventScraper {
 
     private static final String URL = "https://www.wembleystadium.com/events";
     private static final Pattern DATE_PATTERN = Pattern.compile(
-            "\\b(\\d{1,2})\\s+(January|February|March|April|May|June|July|August|September|October|November|December)\\s+(\\d{4})\\b",
+            "\\b(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+(\\d{4})\\b",
             Pattern.CASE_INSENSITIVE);
-    private static final DateTimeFormatter PARSE_FMT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter PARSE_FMT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     public Set<LocalDate> fetchEventDates() {
         Set<LocalDate> dates = new HashSet<>();
