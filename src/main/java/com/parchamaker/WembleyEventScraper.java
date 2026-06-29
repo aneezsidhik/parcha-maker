@@ -31,7 +31,7 @@ public class WembleyEventScraper {
                     .timeout(15000)
                     .get();
 
-            Elements dateElements = doc.select("time, .event-date, .date, [class*='date'], [class*='event']");
+            Elements dateElements = doc.select("time, .event-date, .date, [class*='date'], [class*='event'], [class='small-text']");
             for (Element el : dateElements) {
                 tryParseDate(el.text().trim(), dates);
                 String datetime = el.attr("datetime");
