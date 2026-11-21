@@ -1,16 +1,25 @@
-# Maven
-target/
-dependency-reduced-pom.xml
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
 
 # Output
 taleem_output.pdf
 
-# IntelliJ IDEA
+# IntelliJ IDEA / Android Studio
 .idea/
 *.iml
 *.iws
 *.ipr
 out/
+
+# Maven (legacy)
+target/
 
 # macOS
 .DS_Store

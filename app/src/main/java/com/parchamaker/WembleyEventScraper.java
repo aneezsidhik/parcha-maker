@@ -1,5 +1,7 @@
 package com.parchamaker;
 
+import android.util.Log;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -16,6 +18,13 @@ import java.util.regex.Pattern;
 
 public class WembleyEventScraper {
 
+    private static final String TAG = "WembleyEventScraper";
+
+    /** Thrown when the events page can't be fetched, so the UI can warn the user. */
+    public static class FetchException extends RuntimeException {
+        FetchException(Throwable cause) { super(cause); }
+    }
+
     private static final String URL = "https://www.wembleystadium.com/events";
     private static final Pattern DATE_PATTERN = Pattern.compile(
             "\\b(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\s+(\\d{4})\\b",
@@ -25,7 +34,6 @@ public class WembleyEventScraper {
     public Set<LocalDate> fetchEventDates() {
         Set<LocalDate> dates = new HashSet<>();
         try {
-            System.out.println("Fetching Wembley Stadium events...");
             Document doc = Jsoup.connect(URL)
                     .userAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36")
                     .timeout(15000)
@@ -45,9 +53,9 @@ public class WembleyEventScraper {
                 }
             }
 
-            System.out.printf("Found %d event date(s) on Wembley Stadium calendar.%n", dates.size());
         } catch (Exception e) {
-            System.out.println("Warning: Could not fetch Wembley events (" + e.getMessage() + "). Event days will not be marked.");
+            Log.w(TAG, "Could not fetch Wembley events; event days will not be marked", e);
+            throw new FetchException(e);
         }
         return dates;
     }

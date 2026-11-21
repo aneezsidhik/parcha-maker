@@ -1,14 +1,14 @@
 package com.parchamaker;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.font.PDFont;
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font;
 
-import java.awt.Color;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -19,6 +19,9 @@ import java.util.Set;
 
 public class TaleemPdfGenerator {
 
+    // Light grey used for header/note backgrounds (183/255)
+    private static final float GREY = 183f / 255f;
+
     private static final DateTimeFormatter ROW_DATE_FMT = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH);
 
     private static final float COL_DATE    = 0.18f;
@@ -28,6 +31,7 @@ public class TaleemPdfGenerator {
 
     private static final float HEADER_HEIGHT = 22f;
     private static final float ROW_HEIGHT    = 28f;
+    private static final float DATA_HEIGHT   = 6 * ROW_HEIGHT; // fixed data area; row height scales to this
     private static final float PADDING       = 4f;
 
     private static final List<String> RULES = Arrays.asList(
@@ -37,7 +41,7 @@ public class TaleemPdfGenerator {
             "* Please park carefully during the event days"
     );
 
-    public void generatePdf(TaleemConfig config, Set<LocalDate> eventDates, String outputPath) throws IOException {
+    public void generatePdf(TaleemConfig config, Set<LocalDate> eventDates, OutputStream out) throws IOException {
         PDDocument doc = new PDDocument();
         try {
             PDPage page = new PDPage(PDRectangle.A4);
@@ -52,7 +56,8 @@ public class TaleemPdfGenerator {
             float tableWidth = pageWidth - 2 * margin;
 
             List<RowData> rows = buildRows(config, eventDates);
-            float tableHeight = HEADER_HEIGHT + rows.size() * ROW_HEIGHT;
+            float rowHeight   = DATA_HEIGHT / rows.size();
+            float tableHeight = HEADER_HEIGHT + DATA_HEIGHT;
             float titleHeight = 20f + 4f; // font size + gap
 
             float totalContent = 3 * (titleHeight + tableHeight);
@@ -71,7 +76,7 @@ public class TaleemPdfGenerator {
                     drawText(cs, bold, titleSize, titleX, y, title);
                     y -= 4f;
 
-                    drawTable(cs, regular, bold, rows, config, margin, y, tableWidth);
+                    drawTable(cs, regular, bold, rows, config, margin, y, tableWidth, rowHeight);
                     y -= tableHeight;
                     if (copy < 2) y -= gap;
                 }
@@ -79,7 +84,7 @@ public class TaleemPdfGenerator {
                 cs.close();
             }
 
-            doc.save(outputPath);
+            doc.save(out);
         } finally {
             doc.close();
         }
@@ -87,23 +92,23 @@ public class TaleemPdfGenerator {
 
     private void drawTable(PDPageContentStream cs, PDFont regular, PDFont bold,
                            List<RowData> rows, TaleemConfig config,
-                           float x, float topY, float tableWidth) throws IOException {
+                           float x, float topY, float tableWidth, float rowHeight) throws IOException {
 
         float colDate    = tableWidth * COL_DATE;
         float colNote    = tableWidth * COL_NOTE;
         float colTime    = tableWidth * COL_TIME;
         float colContact = tableWidth * COL_CONTACT;
-        float tableHeight = HEADER_HEIGHT + rows.size() * ROW_HEIGHT;
+        float tableHeight = HEADER_HEIGHT + rows.size() * rowHeight;
         float fontSize    = 9f;
 
         // Outer border
         drawRect(cs, x, topY - tableHeight, tableWidth, tableHeight);
 
         // Header background
-        cs.setNonStrokingColor(new Color(183, 183, 183));
+        cs.setNonStrokingColor(GREY, GREY, GREY);
         cs.addRect(x, topY - HEADER_HEIGHT, tableWidth, HEADER_HEIGHT);
         cs.fill();
-        cs.setNonStrokingColor(Color.BLACK);
+        cs.setNonStrokingColor(0f, 0f, 0f);
 
         drawHLine(cs, x, topY - HEADER_HEIGHT, tableWidth);
 
@@ -116,20 +121,20 @@ public class TaleemPdfGenerator {
         float rowTop = topY - HEADER_HEIGHT;
         for (int i = 0; i < rows.size(); i++) {
             RowData row = rows.get(i);
-            float rowY = rowTop - (i + 1) * ROW_HEIGHT;
+            float rowY = rowTop - (i + 1) * rowHeight;
 
             if (i < rows.size() - 1) drawHLine(cs, x, rowY, tableWidth - colContact);
 
-            drawCenteredText(cs, regular, fontSize, x,                     rowY, colDate, ROW_HEIGHT, row.date);
+            drawCenteredText(cs, regular, fontSize, x,                     rowY, colDate, rowHeight, row.date);
             if (!row.note.isEmpty()) {
-                cs.setNonStrokingColor(new Color(183, 183, 183));
-                cs.addRect(x + colDate, rowY, colNote, ROW_HEIGHT);
+                cs.setNonStrokingColor(GREY, GREY, GREY);
+                cs.addRect(x + colDate, rowY, colNote, rowHeight);
                 cs.fill();
-                cs.setNonStrokingColor(Color.BLACK);
-                drawCenteredText(cs, regular, fontSize, x + colDate,       rowY, colNote, ROW_HEIGHT, row.note);
+                cs.setNonStrokingColor(0f, 0f, 0f);
+                drawCenteredText(cs, regular, fontSize, x + colDate,       rowY, colNote, rowHeight, row.note);
                 drawHLine(cs, x + colDate, rowY, colNote);
             }
-            drawCenteredText(cs, regular, fontSize, x + colDate + colNote, rowY, colTime, ROW_HEIGHT, row.time);
+            drawCenteredText(cs, regular, fontSize, x + colDate + colNote, rowY, colTime, rowHeight, row.time);
         }
 
         // Vertical dividers (full height)
@@ -140,13 +145,14 @@ public class TaleemPdfGenerator {
 
         // Contact column
         drawContactColumn(cs, regular, bold, config,
-                x + colDate + colNote + colTime, topY, colContact, tableHeight, rows.size());
+                x + colDate + colNote + colTime, topY, colContact, tableHeight, rows.size(), rowHeight);
     }
 
     private void drawContactColumn(PDPageContentStream cs, PDFont regular, PDFont bold,
                                    TaleemConfig config, float colX, float topY,
-                                   float colWidth, float tableHeight, int numRows) throws IOException {
-        float fontSize = 8f;
+                                   float colWidth, float tableHeight, int numRows,
+                                   float rowHeight) throws IOException {
+        float fontSize = 9f;
         float lineH    = 11f;
         float innerX   = colX + PADDING;
         float maxWidth = colWidth - 2 * PADDING;
@@ -175,10 +181,10 @@ public class TaleemPdfGenerator {
         float rulesTopY = topY - HEADER_HEIGHT - 2 * ROW_HEIGHT;
         drawHLine(cs, colX, rulesTopY, colWidth);
 
-        cs.setNonStrokingColor(new Color(183, 183, 183));
+        cs.setNonStrokingColor(GREY, GREY, GREY);
         cs.addRect(colX, rulesTopY - HEADER_HEIGHT, colWidth, HEADER_HEIGHT);
         cs.fill();
-        cs.setNonStrokingColor(Color.BLACK);
+        cs.setNonStrokingColor(0f, 0f, 0f);
         drawHLine(cs, colX, rulesTopY - HEADER_HEIGHT, colWidth);
 
         float rulesY = rulesTopY - PADDING - fontSize;
@@ -243,20 +249,20 @@ public class TaleemPdfGenerator {
     }
 
     private void drawRect(PDPageContentStream cs, float x, float y, float w, float h) throws IOException {
-        cs.setStrokingColor(Color.BLACK);
+        cs.setStrokingColor(0f, 0f, 0f);
         cs.addRect(x, y, w, h);
         cs.stroke();
     }
 
     private void drawHLine(PDPageContentStream cs, float x, float y, float w) throws IOException {
-        cs.setStrokingColor(Color.BLACK);
+        cs.setStrokingColor(0f, 0f, 0f);
         cs.moveTo(x, y);
         cs.lineTo(x + w, y);
         cs.stroke();
     }
 
     private void drawVLine(PDPageContentStream cs, float x, float y, float h) throws IOException {
-        cs.setStrokingColor(Color.BLACK);
+        cs.setStrokingColor(0f, 0f, 0f);
         cs.moveTo(x, y);
         cs.lineTo(x, y + h);
         cs.stroke();
